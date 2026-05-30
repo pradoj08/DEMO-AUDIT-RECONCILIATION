@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Chassis Reconciliation</title>
+<title>Audit Reconciliation</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -5523,8 +5523,8 @@ body.forecast-view #forecastModal{display:none!important;}
 <main class="app">
 <section class="hero clean-hero">
 <div class="hero-title-block">
-<div class="eyebrow">SETTEGAST TERMINAL</div>
-<h1 id="appHeroTitle">Chassis Reconciliation</h1>
+<div class="eyebrow">DEMONLAND TERMINAL</div>
+<h1 id="appHeroTitle">Audit Reconciliation</h1>
 </div>
 <div class="hero-actions">
 <button class="hero-action-card force-save-card" id="forceSaveBtn" type="button">
@@ -8662,7 +8662,7 @@ function openOutlookWebCompose(subject,body){
 }
 
 function sendEmailReport(){
-  const subject=`Chassis Reconciliation - ${typeof formatReportDate==="function" ? formatReportDate() : new Date().toLocaleDateString()}`;
+  const subject=`Audit Reconciliation - ${typeof formatReportDate==="function" ? formatReportDate() : new Date().toLocaleDateString()}`;
   const body=buildEmailReportText();
 
   downloadEmailExcelAttachment();
@@ -9054,7 +9054,7 @@ function setAppPage(page){
   if(forecastBtn)forecastBtn.classList.toggle("active",forecast);
 
   const heroTitle=$("appHeroTitle") || document.querySelector(".hero-title-block h1");
-  if(heroTitle)heroTitle.textContent=forecast ? "Chassis Forecast" : "Chassis Reconciliation";
+  if(heroTitle)heroTitle.textContent=forecast ? "Chassis Forecast" : "Audit Reconciliation";
 
   const heroForecastBtn=$("forecastHeroBtn");
   if(heroForecastBtn){
@@ -10452,7 +10452,13 @@ function seedDemoArchiveData(){
   localStorage.setItem("chassisReconciliationArchiveList",JSON.stringify(archives));
   localStorage.setItem("chassisReconciliationArchiveRecycleBin",JSON.stringify(recycle));
   localStorage.setItem("chassisReconciliationLastArchive",JSON.stringify(archives[0]));
-  localStorage.setItem("setteYardCheckCalendar",JSON.stringify({"2026-05-24":"check","2026-05-25":"check","2026-05-26":"check","2026-05-27":"x"}));
+  const demoCalendar={};
+  archives.forEach(a=>{
+    const key=String(a.reportDate||a.savedAt||"").slice(0,10);
+    if(key)demoCalendar[key]="check";
+  });
+  demoCalendar["2026-05-27"]="x";
+  localStorage.setItem("setteYardCheckCalendar",JSON.stringify(demoCalendar));
 }
 
 function init(){
@@ -10889,5 +10895,128 @@ init();
 }
 
 </style>
+
+
+<script id="demo-calendar-archive-hardfix">
+(function(){
+  function pad(n){return String(n).padStart(2,"0");}
+  function makeRows(dayOffset,count){
+    const pools=[["DCLP","Q40"],["DCLI","Q53"],["TGRP","Q40"],["SCNZ","Q53"],["SNBZ","Q40"],["FGCP","Q40"]];
+    const locs=["A - A - 12","B - B - 28","C - C - 41","06801 - 801","06805 - 805","SHOP - SHOP","DIRT - DIRT"];
+    return Array.from({length:count},function(_,i){
+      const pk=pools[(i+dayOffset)%pools.length];
+      const pool=pk[0], kind=pk[1];
+      const d=new Date(2026,4,26-dayOffset-(i%3),6+(i%14),i%60,0);
+      return {
+        id:i+1,
+        chassis:"DEMO "+String(100000+dayOffset*500+i*17).padStart(6,"0"),
+        location:locs[(i+dayOffset)%locs.length],
+        pool:pool,
+        eventDate:pad(d.getMonth()+1)+"/"+pad(d.getDate())+"/"+d.getFullYear()+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":00",
+        event:"YCCO(Yard Check)",
+        kind:kind,
+        status:"Current(Park - Demo Yard)",
+        hc:"",
+        ce:i%11===0,
+        note:i%13===0?"Demo archive note":""
+      };
+    });
+  }
+  function snap(name,iso,offset,yardChecked,count){
+    const rows=makeRows(offset,count);
+    return {
+      id:"demo_archive_calendar_"+offset,
+      name:name,
+      savedAt:iso,
+      reportDate:iso,
+      yardChecked:yardChecked,
+      tableRows:rows,
+      query:"",
+      filter:"all",
+      sortConfig:{key:"id",direction:"asc"},
+      showBanner:true,
+      importedFileArchives:[{name:"fake_demo_archive_"+offset+".xlsx",size:24576,type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",lastModified:Date.now()-offset*86400000,dataUrl:""}],
+      counts:{onHand:rows.length,yardChecked:Math.floor(rows.length*.7),eventToday:Math.floor(rows.length*.55),missingToday:Math.floor(rows.length*.45),flaggedDelete:Math.floor(rows.length*.1)}
+    };
+  }
+  function seedCalendarArchiveDemo(){
+    const archives=[
+      snap("Demo Archive 05/26 - Morning Audit","2026-05-26T14:30:00.000Z",0,"TGRP 40 / DCLI 53",72),
+      snap("Demo Archive 05/25 - Evening Audit","2026-05-25T22:15:00.000Z",1,"DCLP 40 / SCNZ 53",64),
+      snap("Demo Archive 05/24 - Training Sample","2026-05-24T16:45:00.000Z",2,"SCNZ 53 / SNBZ 40",58),
+      snap("Demo Archive 05/23 - Yard Spot Check","2026-05-23T11:20:00.000Z",3,"FGCP 40 / TGRP 45",52)
+    ];
+    const recycle=[snap("Demo Deleted Archive - Recycle Sample","2026-05-20T12:10:00.000Z",6,"Recycle Sample",36)];
+    localStorage.setItem("chassisReconciliationArchiveList",JSON.stringify(archives));
+    localStorage.setItem("chassisReconciliationArchiveRecycleBin",JSON.stringify(recycle));
+    localStorage.setItem("chassisReconciliationLastArchive",JSON.stringify(archives[0]));
+    const cal={};
+    archives.forEach(function(a){cal[String(a.reportDate||a.savedAt).slice(0,10)]="check";});
+    cal["2026-05-27"]="x";
+    localStorage.setItem("setteYardCheckCalendar",JSON.stringify(cal));
+  }
+  seedCalendarArchiveDemo();
+  try{ yardCalendarMonth = new Date(2026,4,1); }catch(e){}
+  const oldOpen = (typeof openYardCalendar === "function") ? openYardCalendar : null;
+  window.openYardCalendar = function(){
+    seedCalendarArchiveDemo();
+    try{ yardCalendarMonth = new Date(2026,4,1); }catch(e){}
+    if(oldOpen) return oldOpen();
+  };
+  if(typeof renderYardCalendar === "function"){
+    renderYardCalendar = function(){
+      const grid=$("yardCalendarGrid");
+      const label=$("calendarMonthLabel");
+      if(!grid||!label)return;
+      const state=getYardCalendarState();
+      const reportsByDay=getCalendarReportsByDay();
+      const year=yardCalendarMonth.getFullYear();
+      const month=yardCalendarMonth.getMonth();
+      label.textContent=yardCalendarMonth.toLocaleString(undefined,{month:"long",year:"numeric"});
+      const firstDay=new Date(year,month,1).getDay();
+      const daysInMonth=new Date(year,month+1,0).getDate();
+      const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+      let html=weekdays.map(function(d){return '<div class="calendar-weekday">'+d+'</div>';}).join("");
+      for(let i=0;i<firstDay;i++)html+='<div class="calendar-day empty"></div>';
+      for(let day=1;day<=daysInMonth;day++){
+        const key=dateKey(year,month,day);
+        const status=state[key]||"";
+        const reports=reportsByDay[key]||[];
+        const drops=typeof uniqueYardDropsForDay==="function" ? uniqueYardDropsForDay(key) : [];
+        const cls=[status==="check"?"checked":"",status==="x"?"missed":"",reports.length?"has-reports":""].filter(Boolean).join(" ");
+        const symbol=status==="check"?"✓":status==="x"?"✕":"—";
+        const reportNames=reports.slice(0,2).map(function(r){return '<div class="calendar-archive-mini-title">'+escapeHtml(r.name||"Demo Archive")+'</div>';}).join("");
+        html+='<div class="calendar-day '+cls+'" data-date="'+key+'">'
+          +'<div class="calendar-date" data-open-day="'+key+'"><span>'+day+'</span>'
+          +(reports.length?'<span class="calendar-report-count">'+reports.length+' archive'+(reports.length===1?'':'s')+'</span>':'')+'</div>'
+          +(reportNames?'<div class="calendar-archive-mini-list">'+reportNames+'</div>':'')
+          +'<div class="calendar-yard-drops">'
+          +drops.slice(0,2).map(function(d){return '<span class="calendar-yard-pill">'+escapeHtml(d)+'</span>';}).join("")
+          +(drops.length>2?'<span class="calendar-yard-pill">+'+(drops.length-2)+'</span>':'')
+          +'</div><div class="calendar-status">'+symbol+'</div>'
+          +(reports.length?'<button type="button" class="calendar-open-day" data-open-day="'+key+'">Open Archive</button>':'')
+          +'<div class="calendar-day-controls">'
+          +'<button type="button" class="calendar-check-btn '+(status==="check"?'active':'')+'" data-cal-check="'+key+'">✓</button>'
+          +'<button type="button" class="calendar-x-btn '+(status==="x"?'active':'')+'" data-cal-x="'+key+'">✕</button>'
+          +'</div></div>';
+      }
+      grid.innerHTML=html;
+      grid.querySelectorAll("[data-cal-check]").forEach(function(btn){btn.onclick=function(event){event.stopPropagation();setYardCheckStatus(btn.dataset.calCheck,state[btn.dataset.calCheck]==="check"?"clear":"check");};});
+      grid.querySelectorAll("[data-cal-x]").forEach(function(btn){btn.onclick=function(event){event.stopPropagation();setYardCheckStatus(btn.dataset.calX,state[btn.dataset.calX]==="x"?"clear":"x");};});
+      grid.querySelectorAll("[data-open-day]").forEach(function(el){el.onclick=function(event){event.stopPropagation();openCalendarReportsForDay(el.dataset.openDay);};});
+    };
+  }
+  if(typeof renderArchiveModal === "function"){
+    try{renderArchiveModal();}catch(e){}
+  }
+})();
+</script>
+<style id="demo-calendar-archive-visible-patch">
+.calendar-day.has-reports{border-color:rgba(251,191,36,.72)!important;background:linear-gradient(135deg,rgba(120,53,15,.28),rgba(15,23,42,.72))!important;box-shadow:inset 0 0 0 1px rgba(251,191,36,.22),0 10px 24px rgba(251,191,36,.10)!important;}
+.calendar-report-count{background:rgba(37,99,235,.28)!important;border:1px solid rgba(96,165,250,.42)!important;border-radius:999px!important;padding:3px 7px!important;color:#dbeafe!important;}
+.calendar-archive-mini-list{display:grid;gap:3px;min-height:30px;}
+.calendar-archive-mini-title{width:100%;border:1px solid rgba(251,191,36,.30);background:rgba(251,191,36,.13);color:#fef3c7;border-radius:8px;padding:3px 5px;font-size:9px;font-weight:1000;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+</style>
+
 </body>
 </html>
